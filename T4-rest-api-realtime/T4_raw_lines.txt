@@ -1,0 +1,155 @@
+401	            if (cachedProfile) {
+402	              profile = cachedProfile;
+403	            } else {
+404	              throw networkError;
+405	            }
+406	          }
+407	
+408	          setStudentProfile(profile);
+409	          setStudentName(profile.name || 'Student');
+410	          setTab('Home');
+411	          setAdminTab('Overview');
+412	          setScreen('dashboard');
+413	        } catch (error) {
+414	          console.log('Profile error:', error);
+415	          Alert.alert('Profile Error', error.message);
+416	        }
+417	
+418	
+419	      } else {
+420	        setStudentProfile(null);
+421	        setStudentName('Student');
+422	
+423	        setTasks([]);
+424	        setAllTasks([]);
+425	        setAttendance([]);
+426	        setCompletedLessons({});
+427	        setSelectedCourse(null);
+428	        setAllInterns([]);
+429	
+430	        setScreen('welcome');
+431	      }
+432	    });
+433	
+434	    return unsubscribe;
+435	  }, []);
+436	
+437	  // ========================================
+438	  // STUDENT TASK LISTENER
+439	  // ========================================
+440	
+441	  useEffect(() => {
+442	    const user = auth.currentUser;
+443	
+444	    if (
+445	      !user ||
+446	      screen !== 'dashboard' ||
+447	      studentProfile?.role === 'admin'
+448	    ) {
+449	      return;
+450	    }
+451	
+452	    const q = query(
+453	      collection(db, 'tasks'),
+454	      where('userId', '==', user.uid)
+455	    );
+456	
+457	    const unsubscribe = onSnapshot(
+458	      q,
+459	      snapshot => {
+460	        const list = snapshot.docs.map(item => ({
+461	          id: item.id,
+462	          ...item.data(),
+463	        }));
+464	
+465	        list.sort((a, b) =>
+466	          getDateSortValue(b.createdAt) -
+467	          getDateSortValue(a.createdAt)
+468	        );
+469	
+470	        setTasks(list);
+471	        saveCache(CACHE_KEYS.TASKS, list);
+472	
+473	      },
+474	      error => console.log('Task listener:', error)
+475	    );
+476	
+477	    return unsubscribe;
+478	  }, [screen, studentProfile?.uid, studentProfile?.role]);
+479	
+480	  // ========================================
+481	  // LEARNING LISTENER
+482	  // ========================================
+483	
+484	  useEffect(() => {
+485	    const user = auth.currentUser;
+486	
+487	    if (
+488	      !user ||
+489	      screen !== 'dashboard' ||
+490	      studentProfile?.role === 'admin'
+491	    ) {
+492	      return;
+493	    }
+494	
+495	    const unsubscribe = onSnapshot(
+496	      doc(db, 'learningProgress', user.uid),
+497	
+498	      snapshot => {
+499	        if (snapshot.exists()) {
+500	          saveCache(CACHE_KEYS.LEARNING, snapshot.data().completedLessons || {});
+501	
+502	          setCompletedLessons(
+503	            snapshot.data().completedLessons || {}
+504	            
+505	          );
+506	        } else {
+507	          setCompletedLessons({});
+508	        }
+509	      },
+510	
+511	      error => {
+512	        console.log('Learning listener:', error);
+513	        Alert.alert('Learning Error', error.message);
+514	      }
+515	    );
+516	
+517	    return unsubscribe;
+518	  }, [screen, studentProfile?.uid, studentProfile?.role]);
+519	
+520	  // ========================================
+521	  // ATTENDANCE LISTENER
+522	  // ========================================
+523	
+524	  useEffect(() => {
+525	    const user = auth.currentUser;
+526	
+527	    if (
+528	      !user ||
+529	      screen !== 'dashboard' ||
+530	      studentProfile?.role === 'admin'
+531	    ) {
+532	      return;
+533	    }
+534	
+535	    const q = query(
+536	      collection(db, 'attendance'),
+537	      where('userId', '==', user.uid)
+538	    );
+539	
+540	    const unsubscribe = onSnapshot(
+541	      q,
+542	      snapshot => {
+543	        const list = snapshot.docs.map(item => ({
+544	          id: item.id,
+545	          ...item.data(),
+546	        }));
+547	
+548	        list.sort((a, b) =>
+549	          getDateSortValue(b.date) -
+550	          getDateSortValue(a.date)
+551	        );
+552	
+553	        setAttendance(list);
+554	        saveCache(CACHE_KEYS.ATTENDANCE, list);
+555	
